@@ -3,19 +3,112 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex,nofollow" />
-<title>لوحة التوجيه الطلابي — الاقتراحات والشكاوى</title>
+<title>لوحة المتابعة — المتوسطة الثانية لتحفيظ القرآن</title>
 <link rel="stylesheet" href="style.css" />
-<link rel="stylesheet" href="theme.css" />
 <style>
+  .stats-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px; }
+  @media (max-width:700px){ .stats-grid{ grid-template-columns:repeat(2,1fr); } }
+  .stat-card{ background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:15px 17px; box-shadow:var(--shadow); }
+  .stat-card .value{ font-size:24px; font-weight:800; color:var(--forest-900); }
+  .stat-card .label{ font-size:11.5px; color:var(--ink-soft); margin-top:2px; }
+
+  .filters-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  .filters-row input, .filters-row select{
+    font-family:inherit; font-size:13px; padding:10px 12px; border-radius:9px;
+    border:1px solid var(--line); background:var(--paper);
+  }
+  .filters-row input{ flex:1; min-width:180px; }
+
+  .legend{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:16px; font-size:11.5px; color:var(--ink-soft); }
+  .legend-item{ display:flex; align-items:center; gap:6px; }
+  .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .dot.g{ background:var(--green); } .dot.y{ background:var(--yellow); }
+  .dot.o{ background:var(--orange); } .dot.r{ background:var(--red); }
+
+  .empty-state{
+    text-align:center; padding:44px 20px; color:var(--ink-soft);
+    background: repeating-linear-gradient(var(--paper), var(--paper) 27px, #EEF6F3 28px);
+    border:1px dashed var(--line); border-radius:14px;
+  }
+  .empty-state .big{ font-size:15px; font-weight:800; color:var(--forest-900); margin-bottom:6px; }
+  .loading{ text-align:center; padding:40px; color:var(--ink-soft); font-size:13px; }
+
+  .student-list{ display:flex; flex-direction:column; gap:10px; }
+  .student-card{
+    background:var(--paper); border:1px solid var(--line); border-radius:12px;
+    border-right: 6px solid var(--status-color, var(--green));
+    padding:15px 17px; box-shadow:var(--shadow);
+  }
+  .student-card-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; cursor:pointer; }
+  .student-name{ font-size:14.5px; font-weight:800; color:var(--forest-900); }
+  .student-meta{ font-size:12px; color:var(--ink-soft); margin-top:2px; }
+  .status-badge{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; padding:5px 11px; border-radius:999px; white-space:nowrap; }
+  .status-badge.g{ background:var(--green-bg); color:var(--green); }
+  .status-badge.y{ background:var(--yellow-bg); color:var(--yellow); }
+  .status-badge.o{ background:var(--orange-bg); color:var(--orange); }
+  .status-badge.r{ background:var(--red-bg); color:var(--red); }
+
+  .counts-row{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .count-pill{ font-size:11.5px; background:#EFF6F3; border:1px solid var(--line); padding:4px 10px; border-radius:999px; color:var(--ink-soft); }
+  .count-pill b{ color:var(--ink); }
+
+  .details-panel{ display:none; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); }
+  .details-panel.open{ display:block; }
+  .history-item{ font-size:12px; padding:8px 0; border-bottom:1px solid #EEF3F1; }
+  .history-item:last-child{ border-bottom:none; }
+  .history-item .h-top{ display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+  .history-item .h-actions{ display:flex; align-items:center; gap:8px; font-weight:400; }
+  .history-item .h-reason{ color:var(--ink-soft); margin-top:2px; }
+  .history-item a{ color:var(--forest-500); font-weight:700; }
+  .delete-btn{
+    font-family:inherit; font-size:10.5px; color:var(--red); background:none;
+    border:1px solid var(--red-bg); padding:3px 9px; border-radius:999px; cursor:pointer;
+  }
+  .delete-btn:hover{ background:var(--red-bg); }
+
+  .toggle-caret{ font-size:11px; color:var(--ink-soft); margin-inline-start:6px; }
+  .section-title{ font-size:13px; font-weight:800; color:var(--forest-900); margin:24px 0 10px; }
+
+  .class-bars{ display:flex; flex-direction:column; gap:8px; }
+  .class-bar-row{ display:flex; align-items:center; gap:10px; font-size:12.5px; }
+  .class-bar-label{ width:130px; flex-shrink:0; color:var(--ink-soft); }
+  .class-bar-track{ flex:1; background:#EEF3F1; border-radius:6px; height:10px; overflow:hidden; }
+  .class-bar-fill{ height:100%; background:var(--gold); border-radius:6px; }
+  .class-bar-count{ width:22px; text-align:left; font-weight:700; }
+
+  .danger-zone{ margin-top:26px; text-align:center; }
+  .danger-link{ font-size:11.5px; color:var(--ink-soft); background:none; border:none; cursor:pointer; text-decoration:underline; font-family:inherit; }
+  .confirm-box{ display:none; margin-top:10px; background:var(--red-bg); border:1px solid #F1CFC6; border-radius:10px; padding:12px 14px; font-size:12.5px; color:var(--red); }
+  .confirm-box.show{ display:block; }
+  .confirm-box .actions{ display:flex; gap:8px; justify-content:center; margin-top:8px; }
+  .confirm-box button{ font-family:inherit; font-size:12px; font-weight:700; padding:7px 15px; border-radius:8px; border:none; cursor:pointer; }
+  .confirm-yes{ background:var(--red); color:#fff; }
+  .confirm-no{ background:#fff; border:1px solid var(--line) !important; color:var(--ink); }
+
+  .gate{ max-width:360px; margin: 60px auto; text-align:center; }
+  .gate .field{ text-align:right; }
+  .gate-msg{ font-size:12.5px; color:var(--red); margin-top:10px; display:none; }
+  .gate-msg.show{ display:block; }
   .tool-row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-  .tool-row input[type=date]{ font-family:inherit; font-size:13px; padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:#fff; }
+  .tool-row select, .tool-row input[type=date]{
+    font-family:inherit; font-size:13px; padding:9px 12px; border-radius:9px;
+    border:1px solid var(--line); background:var(--paper);
+  }
   .tool-label{ font-size:12px; font-weight:800; color:var(--forest-900); }
   .chips{ display:flex; gap:6px; flex-wrap:wrap; }
-  .chip{ font-family:inherit; font-size:12.5px; font-weight:700; padding:8px 14px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink-soft); cursor:pointer; }
+  .chip{
+    font-family:inherit; font-size:12.5px; font-weight:700; padding:8px 14px; border-radius:999px;
+    border:1px solid var(--line); background:var(--paper); color:var(--ink-soft); cursor:pointer;
+  }
   .chip.active{ background:var(--forest-700); border-color:var(--forest-700); color:#fff; }
-  .action-bar{ display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-top:14px; border-top:1px dashed var(--line); }
-  .action-bar select{ font-family:inherit; font-size:13px; padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:#fff; min-width:0; }
+  .action-bar{
+    display:flex; align-items:center; gap:10px; margin-bottom:10px;
+    padding-top:14px; border-top:1px dashed var(--line);
+  }
+  .action-bar select{
+    font-family:inherit; font-size:13px; padding:9px 12px; border-radius:9px;
+    border:1px solid var(--line); background:var(--paper); min-width:0;
+  }
   .action-bar .btn{ width:auto; margin:0; margin-inline-start:auto; padding:10px 18px; font-size:13px; white-space:nowrap; }
   @media (max-width:560px){
     .action-bar{ flex-wrap:wrap; }
@@ -23,34 +116,53 @@
     .action-bar .btn{ width:100%; }
   }
   .result-line{ font-size:12px; color:var(--ink-soft); margin:0 0 10px; }
+  .hidden{ display:none !important; }
 </style>
 </head>
 <body>
 <div class="shell">
-  <div class="letterhead"><div class="letterhead-row">
-    <div class="logo-slot"><img src="moe-logo.png" alt="شعار وزارة التعليم" onerror="this.style.display='none'" /></div>
-    <div class="letterhead-text">
-      <div class="kicker">المملكة العربية السعودية · وزارة التعليم</div>
-      <h1>لوحة الاقتراحات والشكاوى</h1>
-      <p>خاصة بالتوجيه الطلابي — غير مخصصة لأولياء الأمور</p>
-    </div>
-  </div></div>
 
-  <div class="card gate" id="gate">
-    <p class="card-title">الدخول إلى اللوحة</p>
-    <p class="card-sub">يرجى إدخال رمز الدخول.</p>
-    <div class="field"><label for="pin">رمز الدخول</label><input type="password" id="pin" autocomplete="current-password" /></div>
-    <button class="btn btn-primary" id="gateBtn" style="width:100%">دخول</button>
-    <div class="gate-msg" id="gateMsg">رمز الدخول غير صحيح. يرجى التأكد منه والمحاولة مرة أخرى.</div>
+  <div class="letterhead">
+    <div class="letterhead-row">
+      <div class="logo-slot">
+        <img src="moe-logo.png" alt="شعار وزارة التعليم" onerror="this.style.display='none'; this.parentElement.classList.add('logo-missing');" />
+        <span class="logo-fallback">شعار الوزارة</span>
+      </div>
+      <div class="letterhead-text">
+        <div class="kicker">المملكة العربية السعودية · وزارة التعليم</div>
+        <h1>المتوسطة الثانية لتحفيظ القرآن</h1>
+        <p>لوحة متابعة الموجهة الطلابية — خاص، غير مخصص لأولياء الأمور</p>
+      </div>
+    </div>
   </div>
 
-  <div id="app" class="hidden">
-    <div class="stats-grid">
-      <div class="stat-card"><div class="value" id="s-new">—</div><div class="label">جديدة (لم تُعالج)</div></div>
-      <div class="stat-card"><div class="value" id="s-comp">—</div><div class="label">شكاوى</div></div>
-      <div class="stat-card"><div class="value" id="s-sug">—</div><div class="label">اقتراحات</div></div>
-      <div class="stat-card"><div class="value" id="s-all">—</div><div class="label">إجمالي الرسائل</div></div>
+  <div class="card gate" id="gateCard">
+    <p class="card-title">الدخول إلى لوحة المتابعة</p>
+    <p class="card-sub">هذه الصفحة مخصصة للموجهة الطلابية فقط. يرجى إدخال رمز الدخول.</p>
+    <div class="field">
+      <label>رمز الدخول</label>
+      <input type="text" id="pinInput" placeholder="••••••" />
     </div>
+    <button class="btn btn-primary" id="gateBtn" style="width:100%;">دخول</button>
+    <div class="gate-msg" id="gateMsg">رمز الدخول غير صحيح، يرجى المحاولة مرة أخرى.</div>
+  </div>
+
+  <div id="dashboardWrap" class="hidden">
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card"><div class="value">—</div><div class="label">غياب اليوم</div></div>
+      <div class="stat-card"><div class="value">—</div><div class="label">غياب هذا الأسبوع</div></div>
+      <div class="stat-card"><div class="value">—</div><div class="label">غياب هذا الشهر</div></div>
+      <div class="stat-card"><div class="value">—</div><div class="label">إجمالي الطالبات المسجَّلات</div></div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot g"></span> متابعة عادية (١–٢ يوم)</span>
+      <span class="legend-item"><span class="dot y"></span> تحتاج انتباهًا (٣–٤ أيام)</span>
+      <span class="legend-item"><span class="dot o"></span> تحتاج متابعة من الموجهة (٥–٩ أيام)</span>
+      <span class="legend-item"><span class="dot r"></span> تحتاج إجراء عاجل (١٠ أيام فأكثر)</span>
+    </div>
+
     <div class="tool-row">
       <span class="tool-label">الفترة:</span>
       <div class="chips" id="periodChips">
@@ -65,185 +177,428 @@
       <label class="tool-label" for="fromDate">من</label><input type="date" id="fromDate" />
       <label class="tool-label" for="toDate">إلى</label><input type="date" id="toDate" />
     </div>
+
     <div class="filters-row">
-      <input type="text" id="q" placeholder="بحث في نص الرسائل..." />
-      <select id="fSchool"><option value="">كل المدارس</option><option>المتوسطة التاسعة والستون</option><option>المتوسطة الثانية لتحفيظ القرآن</option></select>
-      <select id="fType"><option value="">الكل</option><option>شكوى</option><option>اقتراح</option></select>
-      <select id="fStatus"><option value="">كل الحالات</option><option value="new">جديدة</option><option value="progress">قيد المعالجة</option><option value="done">تمت المعالجة</option></select>
-      <button class="btn btn-ghost" id="refresh">↻ تحديث</button>
+      <input type="text" id="searchInput" placeholder="بحث باسم الطالبة..." />
+      <select id="gradeFilter">
+        <option value="">كل الصفوف</option>
+        <option>الأول متوسط</option>
+        <option>الثاني متوسط</option>
+        <option>الثالث متوسط</option>
+      </select>
+      <select id="sectionFilter">
+        <option value="">كل الفصول</option>
+        <option value="١">فصل ١</option>
+        <option value="٢">فصل ٢</option>
+      </select>
+      <select id="statusFilter">
+        <option value="">كل الحالات</option>
+        <option value="g">🟢 عادية</option>
+        <option value="y">🟡 تحتاج انتباهًا</option>
+        <option value="o">🟠 تحتاج متابعة</option>
+        <option value="r">🔴 عاجلة</option>
+      </select>
+      <button class="btn btn-ghost" id="refreshBtn">↻ تحديث</button>
     </div>
+
     <div class="action-bar">
-      <label class="tool-label" for="sort">الترتيب:</label>
-      <select id="sort">
-        <option value="open">غير المعالجة أولاً</option>
-        <option value="recent">آخر ما وصل من النموذج</option>
-        <option value="need">الأكثر احتياجًا للمعالجة</option>
-        <option value="complaints">الشكاوى أولاً</option>
-        <option value="date">أحدث تاريخ</option>
-        <option value="oldest">أقدم تاريخ</option>
+      <label class="tool-label" for="sortSelect">الترتيب:</label>
+      <select id="sortSelect">
+        <option value="count">الأكثر غيابًا</option>
+        <option value="recent">آخر من سُجّل لها غياب في النموذج</option>
+        <option value="need">الأكثر احتياجًا للمتابعة</option>
+        <option value="date">أحدث تاريخ غياب</option>
+        <option value="name">الاسم (أ - ي)</option>
       </select>
       <button class="btn btn-primary" id="exportBtn">⬇ تصدير Excel</button>
     </div>
     <p class="result-line" id="resultLine"></p>
-    <div id="list"><div class="empty-state">جارٍ التحميل...</div></div>
+
+    <div id="dashBody"><div class="loading">جارٍ تحميل البيانات...</div></div>
+
+    <p class="section-title">الفصول الأكثر غيابًا</p>
+    <div class="card" style="padding:16px 18px;">
+      <div class="class-bars" id="classBars"><div class="loading" style="padding:10px;">...</div></div>
+    </div>
+
+    <div class="danger-zone">
+      <button class="danger-link" id="resetLink">مسح جميع البيانات المسجَّلة</button>
+      <div class="confirm-box" id="confirmBox">
+        هذا الإجراء سيحذف كل السجلات نهائيًا من مصدر البيانات ولا يمكن التراجع عنه. يرجى التأكيد.
+        <div class="actions">
+          <button class="confirm-yes" id="confirmYes">تأكيد الحذف</button>
+          <button class="confirm-no" id="confirmNo">إلغاء</button>
+        </div>
+      </div>
+    </div>
   </div>
+
   <p class="credit-line">بفكرة من حياة الحربي، وتنفيذ WebCraft</p>
+
 </div>
 
 <script>
-const URL_API = "https://script.google.com/macros/s/AKfycbwbtKg56WdVnwXZXRgjLoGpXHCXXrPDZMGWJqRPmPRflMMnLwLqbjQmApymshWg-mCt/exec";
-let KEY='', all=[], timer=null;
-const $=id=>document.getElementById(id);
-const ST={new:'جديدة',progress:'قيد المعالجة',done:'تمت المعالجة'};
-const SC={new:'var(--orange)',progress:'var(--yellow)',done:'var(--green)'};
-const esc=s=>{const d=document.createElement('div');d.textContent=s||'';return d.innerHTML;};
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyKs6PFHj0TvR7MO9CaIAAigOxrbRRjBGvJsSbyWuMXu9aQC3a-05NVF-RVD-i2Nadb/exec";
 
-async function post(o){ const r=await fetch(URL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...o,key:KEY})}); return r.json(); }
+  let ACCESS_KEY = '';
+  let allRecords = [];
+  let refreshInterval = null;
 
-// التاريخ بتوقيت الجهاز
-const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let period='all';
-// الأسبوع من الأحد إلى السبت، والشهر هو الشهر الميلادي الحالي
-function periodRange(){
-  const n=new Date(), y=n.getFullYear(), m=n.getMonth(), d=n.getDate();
-  if(period==='today') return [isoLocal(n),isoLocal(n)];
-  if(period==='week') return [isoLocal(new Date(y,m,d-n.getDay())), isoLocal(new Date(y,m,d-n.getDay()+6))];
-  if(period==='month') return [isoLocal(new Date(y,m,1)), isoLocal(new Date(y,m+1,0))];
-  if(period==='custom') return [$('fromDate').value, $('toDate').value];
-  return ['',''];
-}
+  const gateCard = document.getElementById('gateCard');
+  const dashboardWrap = document.getElementById('dashboardWrap');
+  const pinInput = document.getElementById('pinInput');
+  const gateMsg = document.getElementById('gateMsg');
 
-// seq = ترتيب الوصول في الجدول (الأكبر هو الأحدث)
-const newest=(a,b)=>String(b.date).localeCompare(String(a.date))||b.seq-a.seq;
-const STATUS_ORDER={new:0,progress:1,done:2};
-const SORTERS={
-  open:(a,b)=>(a.status==='done')-(b.status==='done')||newest(a,b),
-  recent:(a,b)=>b.seq-a.seq,
-  // الجديدة قبل قيد المعالجة، والشكوى قبل الاقتراح، ثم الأقدم انتظارًا
-  need:(a,b)=>STATUS_ORDER[a.status]-STATUS_ORDER[b.status]||(b.type==='شكوى')-(a.type==='شكوى')||-newest(a,b),
-  complaints:(a,b)=>(b.type==='شكوى')-(a.type==='شكوى')||newest(a,b),
-  date:newest,
-  oldest:(a,b)=>-newest(a,b)
-};
+  document.getElementById('gateBtn').addEventListener('click', tryUnlock);
+  pinInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') tryUnlock(); });
 
-async function load(pin){
-  try{
-    const r=await (await fetch(URL_API+'?key='+encodeURIComponent(pin))).json();
-    if(r.status==='unauthorized') return 'bad';
-    if(r.status!=='ok') return 'err';
-    all=(r.records||[]).map((x,seq)=>({...x,seq})); render(); return true;
-  }catch{ return 'err'; }
-}
-async function unlock(){
-  const pin=$('pin').value.trim(); if(!pin) return;
-  $('gateMsg').classList.remove('show');
-  $('gateBtn').disabled=true;
-  const ok=await load(pin);
-  $('gateBtn').disabled=false;
-  if(ok===true){ KEY=pin; $('gate').classList.add('hidden'); $('app').classList.remove('hidden'); timer=setInterval(()=>load(KEY),30000); }
-  else{
-    $('gateMsg').textContent = ok==='bad'
-      ? 'رمز الدخول غير صحيح. يرجى التأكد منه والمحاولة مرة أخرى.'
-      : 'تعذّر الاتصال بالخادم. تأكد من رابط Apps Script في الملف ومن نشره بنسخة جديدة وصلاحية Anyone.';
-    $('gateMsg').classList.add('show');
+  async function tryUnlock(){
+    const pin = pinInput.value.trim();
+    if(!pin) return;
+    gateMsg.classList.remove('show');
+    const ok = await loadDashboard(pin);
+    if(ok){
+      ACCESS_KEY = pin;
+      gateCard.classList.add('hidden');
+      dashboardWrap.classList.remove('hidden');
+      if(refreshInterval) clearInterval(refreshInterval);
+      refreshInterval = setInterval(() => loadDashboard(ACCESS_KEY), 20000);
+    }else{
+      gateMsg.classList.add('show');
+    }
   }
-}
-$('gateBtn').onclick=unlock; $('pin').onkeydown=e=>{ if(e.key==='Enter') unlock(); };
 
-function render(){
-  $('s-new').textContent=all.filter(r=>r.status==='new').length;
-  $('s-comp').textContent=all.filter(r=>r.type==='شكوى').length;
-  $('s-sug').textContent=all.filter(r=>r.type==='اقتراح').length;
-  $('s-all').textContent=all.length;
-  const q=$('q').value.trim(), s=$('fSchool').value, t=$('fType').value, st=$('fStatus').value;
-  const [from,to]=periodRange();
-  let rows=all.filter(r=>(!s||r.school===s)&&(!t||r.type===t)&&(!st||r.status===st)&&(!q||(r.text+r.parentName).includes(q))
-    &&(!from||r.date>=from)&&(!to||r.date<=to));
-  rows.sort(SORTERS[$('sort').value]);
-  $('resultLine').textContent='عدد النتائج: '+rows.length+(from||to?' · من '+(from||'البداية')+' إلى '+(to||'الآن'):'');
-  if(!all.length){ $('list').innerHTML='<div class="empty-state"><b>لا توجد رسائل بعد</b><br>ستظهر هنا فور وصولها.</div>'; return; }
-  if(!rows.length){ $('list').innerHTML='<div class="empty-state">لا نتائج مطابقة. يمكن تعديل البحث أو الفلاتر.</div>'; return; }
-  const open=new Set([...document.querySelectorAll('.body.open')].map(e=>e.id));
-  $('list').innerHTML=rows.map(r=>`
-  <div class="item" style="--sc:${SC[r.status]||'#999'}">
-    <div class="item-head" onclick="document.getElementById('b-${r.id}').classList.toggle('open')">
-      <div style="min-width:0">
-        <div class="tags">
-          <span class="tag ${r.type==='شكوى'?'complaint':'suggestion'}">${esc(r.type)}</span>
-          <span class="tag" style="color:${r.school.includes('الثانية')?'var(--school2)':'var(--school69)'}">${esc(r.school)}</span>
-          ${r.category?`<span class="tag">${esc(r.category)}</span>`:''}
+  // التاريخ بتوقيت الجهاز (وليس UTC) حتى لا يظهر "اليوم" كأمس بعد منتصف الليل
+  function isoLocal(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function normalizeDate(v){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    const d = new Date(v);
+    return isNaN(d) ? String(v || '') : isoLocal(d);
+  }
+
+  // الأسبوع من الأحد إلى السبت، والشهر هو الشهر الميلادي الحالي
+  function periodRange(period){
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    if(period === 'today') return [isoLocal(now), isoLocal(now)];
+    if(period === 'week'){
+      const start = d - now.getDay();
+      return [isoLocal(new Date(y,m,start)), isoLocal(new Date(y,m,start+6))];
+    }
+    if(period === 'month') return [isoLocal(new Date(y,m,1)), isoLocal(new Date(y,m+1,0))];
+    if(period === 'custom') return [document.getElementById('fromDate').value, document.getElementById('toDate').value];
+    return ['', ''];
+  }
+
+  function inRange(date, [from, to]){
+    return (!from || date >= from) && (!to || date <= to);
+  }
+
+  function studentKey(r){ return r.studentName + '|' + r.grade + '|' + r.section; }
+
+  function statusFor(total){
+    if(total >= 10) return { level:'r', label:'تحتاج إجراء عاجل', color:'var(--red)' };
+    if(total >= 5)  return { level:'o', label:'تحتاج متابعة من الموجهة', color:'var(--orange)' };
+    if(total >= 3)  return { level:'y', label:'تحتاج انتباهًا', color:'var(--yellow)' };
+    return { level:'g', label:'متابعة عادية', color:'var(--green)' };
+  }
+
+  function groupByStudent(records){
+    const map = {};
+    records.forEach(r => {
+      const key = studentKey(r);
+      if(!map[key]) map[key] = { key, studentName:r.studentName, grade:r.grade, section:r.section, items:[] };
+      map[key].items.push(r);
+    });
+    return map;
+  }
+
+  // records: سجلات الفترة المختارة. الحالة (اللون) تُحسب دائمًا من إجمالي الغياب كله
+  function buildStudents(records){
+    const totals = groupByStudent(allRecords);
+    return Object.values(groupByStudent(records)).map(s => {
+      const history = [...s.items].sort((a,b) => b.date.localeCompare(a.date));
+      const allItems = totals[s.key].items;
+      return {
+        ...s,
+        history,
+        count: s.items.length,
+        documentedCount: s.items.filter(i => i.fileUrl).length,
+        undocumentedCount: s.items.filter(i => !i.fileUrl).length,
+        totalAbsences: allItems.length,
+        totalUndocumented: allItems.filter(i => !i.fileUrl).length,
+        lastDate: history[0].date,
+        lastSeq: Math.max(...s.items.map(i => i.seq)),
+        status: statusFor(allItems.length)
+      };
+    });
+  }
+
+  const byName = (a,b) => a.studentName.localeCompare(b.studentName, 'ar');
+  const SORTERS = {
+    count:  (a,b) => b.count - a.count || byName(a,b),
+    recent: (a,b) => b.lastSeq - a.lastSeq,
+    need:   (a,b) => b.totalAbsences - a.totalAbsences || b.totalUndocumented - a.totalUndocumented || byName(a,b),
+    date:   (a,b) => b.lastDate.localeCompare(a.lastDate) || b.lastSeq - a.lastSeq,
+    name:   byName
+  };
+
+  function normalizeAr(s){
+    return (s || '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+  }
+
+  let period = 'all';
+
+  // السجلات والطالبات بعد تطبيق كل الفلاتر والترتيب
+  function currentView(){
+    const search = normalizeAr(document.getElementById('searchInput').value);
+    const grade = document.getElementById('gradeFilter').value;
+    const section = document.getElementById('sectionFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const range = periodRange(period);
+    let students = buildStudents(allRecords.filter(r => inRange(r.date, range)));
+    if(search) students = students.filter(s => normalizeAr(s.studentName).includes(search));
+    if(grade) students = students.filter(s => s.grade === grade);
+    if(section) students = students.filter(s => String(s.section) === section);
+    if(status) students = students.filter(s => s.status.level === status);
+    students.sort(SORTERS[document.getElementById('sortSelect').value]);
+    return { students, records: students.flatMap(s => s.items), range };
+  }
+
+  function renderStats(records){
+    const count = p => records.filter(r => inRange(r.date, periodRange(p))).length;
+    const cards = document.querySelectorAll('#statsGrid .stat-card .value');
+    cards[0].textContent = count('today');
+    cards[1].textContent = count('week');
+    cards[2].textContent = count('month');
+    cards[3].textContent = new Set(records.map(studentKey)).size;
+  }
+
+  function renderClassBars(records){
+    const counts = {};
+    records.forEach(r => {
+      const key = r.grade + ' - فصل ' + r.section;
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const entries = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,6);
+    const wrap = document.getElementById('classBars');
+    if(entries.length === 0){
+      wrap.innerHTML = '<p style="font-size:12.5px;color:var(--ink-soft);margin:0;">لا توجد بيانات كافية بعد.</p>';
+      return;
+    }
+    const max = Math.max(...entries.map(e => e[1]));
+    wrap.innerHTML = entries.map(([label, count]) => `
+      <div class="class-bar-row">
+        <div class="class-bar-label">${label}</div>
+        <div class="class-bar-track"><div class="class-bar-fill" style="width:${(count/max*100).toFixed(0)}%"></div></div>
+        <div class="class-bar-count">${count}</div>
+      </div>`).join('');
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  let shownKeys = [];
+  const openKeys = new Set();
+
+  function renderStudentList(){
+    const dashBody = document.getElementById('dashBody');
+    const resultLine = document.getElementById('resultLine');
+    const { students, records, range } = currentView();
+    shownKeys = students.map(s => s.key);
+    renderClassBars(records);
+
+    const rangeText = range[0] || range[1] ? ' · من ' + (range[0] || 'البداية') + ' إلى ' + (range[1] || 'الآن') : '';
+    resultLine.textContent = 'النتائج: عدد الطالبات ' + students.length + ' · عدد الغيابات ' + records.length + rangeText;
+
+    if(allRecords.length === 0){
+      dashBody.innerHTML = `<div class="empty-state"><div class="big">لا توجد بيانات غياب مسجلة بعد</div><div>بمجرد أن يبدأ أولياء الأمور بتعبئة النموذج، ستظهر بيانات الطالبات هنا.</div></div>`;
+      return;
+    }
+
+    if(students.length === 0){
+      dashBody.innerHTML = `<div class="empty-state"><div class="big">لا نتائج مطابقة</div><div>يمكن تعديل البحث أو الفلاتر.</div></div>`;
+      return;
+    }
+
+    dashBody.innerHTML = `<div class="student-list">${students.map((s, idx) => `
+      <div class="student-card" style="--status-color:${s.status.color}">
+        <div class="student-card-head" onclick="toggleDetails(${idx})">
+          <div>
+            <div class="student-name">${escapeHtml(s.studentName)}</div>
+            <div class="student-meta">${escapeHtml(s.grade)} — فصل ${escapeHtml(String(s.section))} · آخر غياب: ${escapeHtml(s.lastDate)}</div>
+          </div>
+          <div class="status-badge ${s.status.level}">${s.status.label}<span class="toggle-caret">▾</span></div>
         </div>
-        <p class="preview">${esc(r.text.length>110?r.text.slice(0,110)+'…':r.text)}</p>
-        <div class="meta">${esc(r.date)}</div>
-      </div>
-      <span class="st ${r.status}">${ST[r.status]||r.status}</span>
-    </div>
-    <div class="body ${open.has('b-'+r.id)?'open':''}" id="b-${r.id}">
-      <div class="full">${esc(r.text)}</div>
-      <div class="meta" style="margin-top:8px">ولي الأمر: ${esc(r.parentName)||'<i>لم يذكر</i>'} · التواصل: ${esc(r.contact)||'<i>لم يذكر</i>'}
-        ${r.fileUrl?` · <a href="${esc(r.fileUrl)}" target="_blank" rel="noopener" style="color:var(--forest-500);font-weight:700">عرض المرفق</a>`:''}</div>
-      <div class="actions">
-        <select id="s-${r.id}">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${k===r.status?'selected':''}>${v}</option>`).join('')}</select>
-        <input type="text" id="n-${r.id}" placeholder="ملاحظة داخلية (لا تظهر لولي الأمر)" value="${esc(r.note).replace(/"/g,'&quot;')}" />
-        <button class="mini" onclick="save('${r.id}')">حفظ</button>
-        <button class="mini del" onclick="del('${r.id}')">حذف</button>
-      </div>
-    </div>
-  </div>`).join('');
-}
-async function save(id){
-  try{ const r=await post({action:'update',id,status:$('s-'+id).value,note:$('n-'+id).value});
-    if(r.status==='ok') load(KEY); else alert('تعذّر الحفظ.'); }catch{ alert('تعذّر الاتصال.'); }
-}
-async function del(id){
-  if(!confirm('حذف هذه الرسالة نهائيًا؟ لا يمكن التراجع.')) return;
-  try{ const r=await post({action:'delete',id}); if(r.status==='ok') load(KEY); else alert('تعذّر الحذف.'); }catch{ alert('تعذّر الاتصال.'); }
-}
-/* ---------- تصدير Excel ---------- */
-function loadExcelLib(){
-  if(window.ExcelJS) return Promise.resolve();
-  return new Promise((ok,no)=>{
-    const el=document.createElement('script');
-    el.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-    el.onload=ok; el.onerror=()=>{ el.remove(); no(); };
-    document.head.appendChild(el);
+        <div class="counts-row">
+          ${period === 'all' ? '' : `<span class="count-pill">غياب الفترة: <b>${s.count}</b></span>`}
+          <span class="count-pill">إجمالي الغياب: <b>${s.totalAbsences}</b></span>
+          <span class="count-pill">موثّق بمرفق: <b>${s.documentedCount}</b></span>
+          <span class="count-pill">بدون مرفق: <b>${s.undocumentedCount}</b></span>
+        </div>
+        <div class="details-panel ${openKeys.has(s.key) ? 'open' : ''}" id="details-${idx}">
+          ${s.history.map(h => `
+            <div class="history-item">
+              <div class="h-top">
+                <span>${escapeHtml(h.date)}</span>
+                <span class="h-actions">
+                  ${h.fileUrl ? `<a href="${escapeHtml(h.fileUrl)}" target="_blank" rel="noopener">عرض المرفق</a>` : ''}
+                  <button class="delete-btn" onclick="deleteRecord('${h.id}')">حذف</button>
+                </span>
+              </div>
+              <div class="h-reason">${escapeHtml(String(h.reason))}</div>
+            </div>`).join('')}
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  /* ---------- تصدير Excel ---------- */
+  function loadExcelLib(){
+    if(window.ExcelJS) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+      el.onload = resolve;
+      el.onerror = () => { el.remove(); reject(new Error('load')); };
+      document.head.appendChild(el);
+    });
+  }
+
+  function addSheet(workbook, name, columns, rows){
+    const sheet = workbook.addWorksheet(name, { views:[{ rightToLeft:true, state:'frozen', ySplit:1 }] });
+    sheet.columns = columns.map(([header, width], i) => ({ header, width, key:String(i) }));
+    sheet.addRows(rows);
+    sheet.getRow(1).eachCell(c => {
+      c.font = { bold:true, color:{ argb:'FFFFFFFF' } };
+      c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF145C96' } };
+    });
+    sheet.eachRow(row => { row.alignment = { vertical:'middle', horizontal:'right', wrapText:true }; });
+    sheet.autoFilter = { from:{ row:1, column:1 }, to:{ row:rows.length + 1, column:columns.length } };
+  }
+
+  async function exportExcel(students, fileLabel){
+    if(!students.length){ alert('لا توجد غيابات للتصدير.'); return; }
+    try{
+      await loadExcelLib();
+    }catch(e){
+      alert('تعذّر تجهيز ملف Excel، يرجى التحقق من الاتصال والمحاولة مرة أخرى.');
+      return;
+    }
+    const workbook = new ExcelJS.Workbook();
+
+    addSheet(workbook, 'سجل الغيابات',
+      [['تاريخ الغياب',14], ['اسم الطالبة',34], ['الصف',16], ['الفصل',8], ['سبب الغياب',40], ['المرفق',14]],
+      students.flatMap(s => s.history.map(h => [
+        h.date, s.studentName, s.grade, String(s.section), String(h.reason || ''),
+        h.fileUrl ? { text:'عرض المرفق', hyperlink:String(h.fileUrl) } : 'لا يوجد'
+      ])));
+
+    addSheet(workbook, 'ملخص الطالبات',
+      [['اسم الطالبة',34], ['الصف',16], ['الفصل',8], ['إجمالي الغياب',14], ['موثّق بمرفق',14], ['بدون مرفق',13], ['آخر غياب',14], ['الحالة',26]],
+      students.map(s => [
+        s.studentName, s.grade, String(s.section), s.totalAbsences,
+        s.documentedCount, s.undocumentedCount, s.lastDate, s.status.label
+      ]));
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = fileLabel + ' ' + isoLocal(new Date()) + '.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function toggleDetails(idx){
+    const panel = document.getElementById('details-' + idx);
+    if(!panel) return;
+    // نتذكر البطاقات المفتوحة حتى لا تنغلق مع التحديث التلقائي
+    if(panel.classList.toggle('open')) openKeys.add(shownKeys[idx]);
+    else openKeys.delete(shownKeys[idx]);
+  }
+  window.toggleDetails = toggleDetails;
+
+  async function deleteRecord(id){
+    if(!confirm('هل تريدين حذف هذا التسجيل؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+    try{
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete', key: ACCESS_KEY, id })
+      });
+      const result = await res.json();
+      if(result.status === 'ok'){
+        loadDashboard(ACCESS_KEY);
+      }else{
+        alert('تعذّر حذف التسجيل، يرجى المحاولة مرة أخرى.');
+      }
+    }catch(e){
+      alert('تعذّر حذف التسجيل، يرجى التحقق من الاتصال.');
+    }
+  }
+  window.deleteRecord = deleteRecord;
+
+  async function loadDashboard(pin){
+    try{
+      const url = APPS_SCRIPT_URL + '?key=' + encodeURIComponent(pin);
+      const res = await fetch(url);
+      const data = await res.json();
+      if(data.status !== 'ok') return false;
+      // seq = ترتيب التسجيل في الجدول (الأكبر هو الأحدث)
+      allRecords = (data.records || []).map((r, seq) => ({ ...r, date: normalizeDate(r.date), seq }));
+      renderStats(allRecords);
+      renderStudentList();
+      return true;
+    }catch(err){
+      return false;
+    }
+  }
+
+  document.getElementById('refreshBtn')?.addEventListener('click', () => loadDashboard(ACCESS_KEY));
+  document.getElementById('searchInput')?.addEventListener('input', renderStudentList);
+  document.getElementById('gradeFilter')?.addEventListener('change', renderStudentList);
+  document.getElementById('statusFilter')?.addEventListener('change', renderStudentList);
+
+  ['sectionFilter', 'sortSelect', 'fromDate', 'toDate'].forEach(id =>
+    document.getElementById(id).addEventListener('change', renderStudentList));
+
+  document.getElementById('periodChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if(!chip) return;
+    period = chip.dataset.period;
+    document.querySelectorAll('#periodChips .chip').forEach(c => c.classList.toggle('active', c === chip));
+    document.getElementById('customRange').classList.toggle('hidden', period !== 'custom');
+    renderStudentList();
   });
-}
-async function exportExcel(){
-  if(!all.length) return alert('لا توجد رسائل للتصدير.');
-  try{ await loadExcelLib(); }catch{ return alert('تعذّر تجهيز ملف Excel، يرجى التحقق من الاتصال والمحاولة مرة أخرى.'); }
-  const wb=new ExcelJS.Workbook();
-  const sheet=wb.addWorksheet('الرسائل',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
-  const cols=[['التاريخ',13],['المدرسة',30],['النوع',10],['التصنيف',20],['نص الرسالة',60],['ولي الأمر',22],['التواصل',16],['الحالة',15],['ملاحظة داخلية',30],['المرفق',14]];
-  sheet.columns=cols.map(([header,width],i)=>({header,width,key:String(i)}));
-  sheet.addRows([...all].sort(newest).map(r=>[
-    r.date, r.school, r.type, r.category||'', String(r.text||''), String(r.parentName||''), String(r.contact||''),
-    ST[r.status]||r.status, String(r.note||''),
-    r.fileUrl?{text:'عرض المرفق',hyperlink:String(r.fileUrl)}:'لا يوجد'
-  ]));
-  sheet.getRow(1).eachCell(c=>{
-    c.font={bold:true,color:{argb:'FFFFFFFF'}};
-    c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF4B3FA8'}};
+
+  document.getElementById('exportBtn').addEventListener('click', () =>
+    exportExcel(buildStudents(allRecords).sort(SORTERS.count), 'غياب الطالبات'));
+
+  const resetLink = document.getElementById('resetLink');
+  const confirmBox = document.getElementById('confirmBox');
+  resetLink?.addEventListener('click', () => confirmBox.classList.add('show'));
+  document.getElementById('confirmNo')?.addEventListener('click', () => confirmBox.classList.remove('show'));
+  document.getElementById('confirmYes')?.addEventListener('click', async () => {
+    try{
+      await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'reset', key: ACCESS_KEY })
+      });
+      confirmBox.classList.remove('show');
+      setTimeout(() => loadDashboard(ACCESS_KEY), 800);
+    }catch(e){
+      alert('تعذّر حذف البيانات، يرجى المحاولة مرة أخرى.');
+    }
   });
-  sheet.eachRow(row=>{ row.alignment={vertical:'top',horizontal:'right',wrapText:true}; });
-  sheet.autoFilter={from:{row:1,column:1},to:{row:all.length+1,column:cols.length}};
-  const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const link=document.createElement('a');
-  link.href=url; link.download='الاقتراحات والشكاوى '+isoLocal(new Date())+'.xlsx';
-  document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-$('exportBtn').onclick=exportExcel;
-['sort','fromDate','toDate'].forEach(i=>$(i).addEventListener('change',render));
-$('periodChips').addEventListener('click',e=>{
-  const chip=e.target.closest('.chip'); if(!chip) return;
-  period=chip.dataset.period;
-  document.querySelectorAll('#periodChips .chip').forEach(c=>c.classList.toggle('active',c===chip));
-  $('customRange').classList.toggle('hidden',period!=='custom');
-  render();
-});
-['q','fSchool','fType','fStatus'].forEach(i=>$(i).addEventListener('input',render));
-$('refresh').onclick=()=>load(KEY);
 </script>
 </body>
 </html>
