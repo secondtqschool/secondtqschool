@@ -89,6 +89,19 @@
   .gate .field{ text-align:right; }
   .gate-msg{ font-size:12.5px; color:var(--red); margin-top:10px; display:none; }
   .gate-msg.show{ display:block; }
+  .tool-row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .tool-row select, .tool-row input[type=date]{
+    font-family:inherit; font-size:13px; padding:9px 12px; border-radius:9px;
+    border:1px solid var(--line); background:var(--paper);
+  }
+  .tool-label{ font-size:12px; font-weight:800; color:var(--forest-900); }
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{
+    font-family:inherit; font-size:12.5px; font-weight:700; padding:8px 14px; border-radius:999px;
+    border:1px solid var(--line); background:var(--paper); color:var(--ink-soft); cursor:pointer;
+  }
+  .chip.active{ background:var(--forest-700); border-color:var(--forest-700); color:#fff; }
+  .result-line{ font-size:12px; color:var(--ink-soft); margin:0 0 10px; }
   .hidden{ display:none !important; }
 </style>
 </head>
@@ -136,6 +149,21 @@
       <span class="legend-item"><span class="dot r"></span> تحتاج إجراء عاجل (١٠ أيام فأكثر)</span>
     </div>
 
+    <div class="tool-row">
+      <span class="tool-label">الفترة:</span>
+      <div class="chips" id="periodChips">
+        <button class="chip active" data-period="all">الكل</button>
+        <button class="chip" data-period="today">اليوم</button>
+        <button class="chip" data-period="week">هذا الأسبوع</button>
+        <button class="chip" data-period="month">هذا الشهر</button>
+        <button class="chip" data-period="custom">فترة محددة</button>
+      </div>
+    </div>
+    <div class="tool-row hidden" id="customRange">
+      <label class="tool-label" for="fromDate">من</label><input type="date" id="fromDate" />
+      <label class="tool-label" for="toDate">إلى</label><input type="date" id="toDate" />
+    </div>
+
     <div class="filters-row">
       <input type="text" id="searchInput" placeholder="بحث باسم الطالبة..." />
       <select id="gradeFilter">
@@ -143,6 +171,11 @@
         <option>الأول متوسط</option>
         <option>الثاني متوسط</option>
         <option>الثالث متوسط</option>
+      </select>
+      <select id="sectionFilter">
+        <option value="">كل الفصول</option>
+        <option value="١">فصل ١</option>
+        <option value="٢">فصل ٢</option>
       </select>
       <select id="statusFilter">
         <option value="">كل الحالات</option>
@@ -153,6 +186,22 @@
       </select>
       <button class="btn btn-ghost" id="refreshBtn">↻ تحديث</button>
     </div>
+
+    <div class="tool-row">
+      <label class="tool-label" for="sortSelect">الترتيب:</label>
+      <select id="sortSelect">
+        <option value="count">الأكثر غيابًا</option>
+        <option value="recent">آخر من سُجّل لها غياب في النموذج</option>
+        <option value="need">الأكثر احتياجًا للمتابعة</option>
+        <option value="date">أحدث تاريخ غياب</option>
+        <option value="name">الاسم (أ - ي)</option>
+      </select>
+    </div>
+    <div class="tool-row">
+      <button class="btn btn-primary" id="exportViewBtn">⬇ تصدير المعروض إلى Excel</button>
+      <button class="btn btn-ghost" id="exportAllBtn">⬇ تصدير كل الغيابات</button>
+    </div>
+    <p class="result-line" id="resultLine"></p>
 
     <div id="dashBody"><div class="loading">جارٍ تحميل البيانات...</div></div>
 
@@ -208,9 +257,36 @@
     }
   }
 
-  function daysAgo(dateStr){
-    return Math.floor((new Date() - new Date(dateStr)) / 86400000);
+  // التاريخ بتوقيت الجهاز (وليس UTC) حتى لا يظهر "اليوم" كأمس بعد منتصف الليل
+  function isoLocal(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   }
+
+  function normalizeDate(v){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    const d = new Date(v);
+    return isNaN(d) ? String(v || '') : isoLocal(d);
+  }
+
+  // الأسبوع من الأحد إلى السبت، والشهر هو الشهر الميلادي الحالي
+  function periodRange(period){
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    if(period === 'today') return [isoLocal(now), isoLocal(now)];
+    if(period === 'week'){
+      const start = d - now.getDay();
+      return [isoLocal(new Date(y,m,start)), isoLocal(new Date(y,m,start+6))];
+    }
+    if(period === 'month') return [isoLocal(new Date(y,m,1)), isoLocal(new Date(y,m+1,0))];
+    if(period === 'custom') return [document.getElementById('fromDate').value, document.getElementById('toDate').value];
+    return ['', ''];
+  }
+
+  function inRange(date, [from, to]){
+    return (!from || date >= from) && (!to || date <= to);
+  }
+
+  function studentKey(r){ return r.studentName + '|' + r.grade + '|' + r.section; }
 
   function statusFor(total){
     if(total >= 10) return { level:'r', label:'تحتاج إجراء عاجل', color:'var(--red)' };
@@ -222,37 +298,72 @@
   function groupByStudent(records){
     const map = {};
     records.forEach(r => {
-      const key = r.studentName + '|' + r.grade + '|' + r.section;
-      if(!map[key]) map[key] = { studentName:r.studentName, grade:r.grade, section:r.section, items:[] };
+      const key = studentKey(r);
+      if(!map[key]) map[key] = { key, studentName:r.studentName, grade:r.grade, section:r.section, items:[] };
       map[key].items.push(r);
     });
-    return Object.values(map).map(s => {
-      const documented = s.items.filter(i => i.fileUrl);
-      const undocumented = s.items.filter(i => !i.fileUrl);
-      const sorted = [...s.items].sort((a,b) => new Date(b.date) - new Date(a.date));
+    return map;
+  }
+
+  // records: سجلات الفترة المختارة. الحالة (اللون) تُحسب دائمًا من إجمالي الغياب كله
+  function buildStudents(records){
+    const totals = groupByStudent(allRecords);
+    return Object.values(groupByStudent(records)).map(s => {
+      const history = [...s.items].sort((a,b) => b.date.localeCompare(a.date));
+      const allItems = totals[s.key].items;
       return {
         ...s,
-        totalAbsences: s.items.length,
-        documentedCount: documented.length,
-        undocumentedCount: undocumented.length,
-        lastDate: sorted[0] ? sorted[0].date : null,
-        history: sorted,
-        status: statusFor(s.items.length)
+        history,
+        count: s.items.length,
+        documentedCount: s.items.filter(i => i.fileUrl).length,
+        undocumentedCount: s.items.filter(i => !i.fileUrl).length,
+        totalAbsences: allItems.length,
+        totalUndocumented: allItems.filter(i => !i.fileUrl).length,
+        lastDate: history[0].date,
+        lastSeq: Math.max(...s.items.map(i => i.seq)),
+        status: statusFor(allItems.length)
       };
     });
   }
 
+  const byName = (a,b) => a.studentName.localeCompare(b.studentName, 'ar');
+  const SORTERS = {
+    count:  (a,b) => b.count - a.count || byName(a,b),
+    recent: (a,b) => b.lastSeq - a.lastSeq,
+    need:   (a,b) => b.totalAbsences - a.totalAbsences || b.totalUndocumented - a.totalUndocumented || byName(a,b),
+    date:   (a,b) => b.lastDate.localeCompare(a.lastDate) || b.lastSeq - a.lastSeq,
+    name:   byName
+  };
+
+  function normalizeAr(s){
+    return (s || '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+  }
+
+  let period = 'all';
+
+  // السجلات والطالبات بعد تطبيق كل الفلاتر والترتيب
+  function currentView(){
+    const search = normalizeAr(document.getElementById('searchInput').value);
+    const grade = document.getElementById('gradeFilter').value;
+    const section = document.getElementById('sectionFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const range = periodRange(period);
+    let students = buildStudents(allRecords.filter(r => inRange(r.date, range)));
+    if(search) students = students.filter(s => normalizeAr(s.studentName).includes(search));
+    if(grade) students = students.filter(s => s.grade === grade);
+    if(section) students = students.filter(s => String(s.section) === section);
+    if(status) students = students.filter(s => s.status.level === status);
+    students.sort(SORTERS[document.getElementById('sortSelect').value]);
+    return { students, records: students.flatMap(s => s.items), range };
+  }
+
   function renderStats(records){
-    const today = new Date().toISOString().slice(0,10);
-    const todayCount = records.filter(r => r.date === today).length;
-    const weekCount = records.filter(r => daysAgo(r.date) <= 7 && daysAgo(r.date) >= 0).length;
-    const monthCount = records.filter(r => daysAgo(r.date) <= 30 && daysAgo(r.date) >= 0).length;
-    const studentSet = new Set(records.map(r => r.studentName + '|' + r.grade + '|' + r.section));
+    const count = p => records.filter(r => inRange(r.date, periodRange(p))).length;
     const cards = document.querySelectorAll('#statsGrid .stat-card .value');
-    cards[0].textContent = todayCount;
-    cards[1].textContent = weekCount;
-    cards[2].textContent = monthCount;
-    cards[3].textContent = studentSet.size;
+    cards[0].textContent = count('today');
+    cards[1].textContent = count('week');
+    cards[2].textContent = count('month');
+    cards[3].textContent = new Set(records.map(studentKey)).size;
   }
 
   function renderClassBars(records){
@@ -282,22 +393,23 @@
     return div.innerHTML;
   }
 
+  let shownKeys = [];
+  const openKeys = new Set();
+
   function renderStudentList(){
-    const search = document.getElementById('searchInput').value.trim();
-    const gradeFilter = document.getElementById('gradeFilter').value;
-    const statusFilterVal = document.getElementById('statusFilter').value;
     const dashBody = document.getElementById('dashBody');
+    const resultLine = document.getElementById('resultLine');
+    const { students, records, range } = currentView();
+    shownKeys = students.map(s => s.key);
+    renderClassBars(records);
+
+    const rangeText = range[0] || range[1] ? ' · من ' + (range[0] || 'البداية') + ' إلى ' + (range[1] || 'الآن') : '';
+    resultLine.textContent = 'النتائج: عدد الطالبات ' + students.length + ' · عدد الغيابات ' + records.length + rangeText;
 
     if(allRecords.length === 0){
       dashBody.innerHTML = `<div class="empty-state"><div class="big">لا توجد بيانات غياب مسجلة بعد</div><div>بمجرد أن يبدأ أولياء الأمور بتعبئة النموذج، ستظهر بيانات الطالبات هنا.</div></div>`;
       return;
     }
-
-    let students = groupByStudent(allRecords);
-    if(search) students = students.filter(s => s.studentName.includes(search));
-    if(gradeFilter) students = students.filter(s => s.grade === gradeFilter);
-    if(statusFilterVal) students = students.filter(s => s.status.level === statusFilterVal);
-    students.sort((a,b) => b.totalAbsences - a.totalAbsences);
 
     if(students.length === 0){
       dashBody.innerHTML = `<div class="empty-state"><div class="big">لا نتائج مطابقة</div><div>يمكن تعديل البحث أو الفلاتر.</div></div>`;
@@ -309,34 +421,96 @@
         <div class="student-card-head" onclick="toggleDetails(${idx})">
           <div>
             <div class="student-name">${escapeHtml(s.studentName)}</div>
-            <div class="student-meta">${escapeHtml(s.grade)} — فصل ${escapeHtml(s.section)} ${s.lastDate ? '· آخر غياب: ' + s.lastDate : ''}</div>
+            <div class="student-meta">${escapeHtml(s.grade)} — فصل ${escapeHtml(String(s.section))} · آخر غياب: ${escapeHtml(s.lastDate)}</div>
           </div>
           <div class="status-badge ${s.status.level}">${s.status.label}<span class="toggle-caret">▾</span></div>
         </div>
         <div class="counts-row">
+          ${period === 'all' ? '' : `<span class="count-pill">غياب الفترة: <b>${s.count}</b></span>`}
           <span class="count-pill">إجمالي الغياب: <b>${s.totalAbsences}</b></span>
           <span class="count-pill">موثّق بمرفق: <b>${s.documentedCount}</b></span>
           <span class="count-pill">بدون مرفق: <b>${s.undocumentedCount}</b></span>
         </div>
-        <div class="details-panel" id="details-${idx}">
+        <div class="details-panel ${openKeys.has(s.key) ? 'open' : ''}" id="details-${idx}">
           ${s.history.map(h => `
             <div class="history-item">
               <div class="h-top">
-                <span>${h.date}</span>
+                <span>${escapeHtml(h.date)}</span>
                 <span class="h-actions">
-                  ${h.fileUrl ? `<a href="${h.fileUrl}" target="_blank" rel="noopener">عرض المرفق</a>` : ''}
+                  ${h.fileUrl ? `<a href="${escapeHtml(h.fileUrl)}" target="_blank" rel="noopener">عرض المرفق</a>` : ''}
                   <button class="delete-btn" onclick="deleteRecord('${h.id}')">حذف</button>
                 </span>
               </div>
-              <div class="h-reason">${escapeHtml(h.reason)}</div>
+              <div class="h-reason">${escapeHtml(String(h.reason))}</div>
             </div>`).join('')}
         </div>
       </div>`).join('')}</div>`;
   }
 
+  /* ---------- تصدير Excel ---------- */
+  function loadExcelLib(){
+    if(window.ExcelJS) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+      el.onload = resolve;
+      el.onerror = () => { el.remove(); reject(new Error('load')); };
+      document.head.appendChild(el);
+    });
+  }
+
+  function addSheet(workbook, name, columns, rows){
+    const sheet = workbook.addWorksheet(name, { views:[{ rightToLeft:true, state:'frozen', ySplit:1 }] });
+    sheet.columns = columns.map(([header, width], i) => ({ header, width, key:String(i) }));
+    sheet.addRows(rows);
+    sheet.getRow(1).eachCell(c => {
+      c.font = { bold:true, color:{ argb:'FFFFFFFF' } };
+      c.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF145C96' } };
+    });
+    sheet.eachRow(row => { row.alignment = { vertical:'middle', horizontal:'right', wrapText:true }; });
+    sheet.autoFilter = { from:{ row:1, column:1 }, to:{ row:rows.length + 1, column:columns.length } };
+  }
+
+  async function exportExcel(students, fileLabel){
+    if(!students.length){ alert('لا توجد غيابات للتصدير.'); return; }
+    try{
+      await loadExcelLib();
+    }catch(e){
+      alert('تعذّر تجهيز ملف Excel، يرجى التحقق من الاتصال والمحاولة مرة أخرى.');
+      return;
+    }
+    const workbook = new ExcelJS.Workbook();
+
+    addSheet(workbook, 'سجل الغيابات',
+      [['تاريخ الغياب',14], ['اسم الطالبة',34], ['الصف',16], ['الفصل',8], ['سبب الغياب',40], ['المرفق',14]],
+      students.flatMap(s => s.history.map(h => [
+        h.date, s.studentName, s.grade, String(s.section), String(h.reason || ''),
+        h.fileUrl ? { text:'عرض المرفق', hyperlink:String(h.fileUrl) } : 'لا يوجد'
+      ])));
+
+    addSheet(workbook, 'ملخص الطالبات',
+      [['اسم الطالبة',34], ['الصف',16], ['الفصل',8], ['غياب الفترة',13], ['إجمالي الغياب',14], ['موثّق بمرفق',14], ['بدون مرفق',13], ['آخر غياب',14], ['الحالة',26]],
+      students.map(s => [
+        s.studentName, s.grade, String(s.section), s.count, s.totalAbsences,
+        s.documentedCount, s.undocumentedCount, s.lastDate, s.status.label
+      ]));
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([buffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = fileLabel + ' ' + isoLocal(new Date()) + '.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
   function toggleDetails(idx){
     const panel = document.getElementById('details-' + idx);
-    if(panel) panel.classList.toggle('open');
+    if(!panel) return;
+    // نتذكر البطاقات المفتوحة حتى لا تنغلق مع التحديث التلقائي
+    if(panel.classList.toggle('open')) openKeys.add(shownKeys[idx]);
+    else openKeys.delete(shownKeys[idx]);
   }
   window.toggleDetails = toggleDetails;
 
@@ -366,9 +540,9 @@
       const res = await fetch(url);
       const data = await res.json();
       if(data.status !== 'ok') return false;
-      allRecords = data.records || [];
+      // seq = ترتيب التسجيل في الجدول (الأكبر هو الأحدث)
+      allRecords = (data.records || []).map((r, seq) => ({ ...r, date: normalizeDate(r.date), seq }));
       renderStats(allRecords);
-      renderClassBars(allRecords);
       renderStudentList();
       return true;
     }catch(err){
@@ -380,6 +554,23 @@
   document.getElementById('searchInput')?.addEventListener('input', renderStudentList);
   document.getElementById('gradeFilter')?.addEventListener('change', renderStudentList);
   document.getElementById('statusFilter')?.addEventListener('change', renderStudentList);
+
+  ['sectionFilter', 'sortSelect', 'fromDate', 'toDate'].forEach(id =>
+    document.getElementById(id).addEventListener('change', renderStudentList));
+
+  document.getElementById('periodChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if(!chip) return;
+    period = chip.dataset.period;
+    document.querySelectorAll('#periodChips .chip').forEach(c => c.classList.toggle('active', c === chip));
+    document.getElementById('customRange').classList.toggle('hidden', period !== 'custom');
+    renderStudentList();
+  });
+
+  document.getElementById('exportViewBtn').addEventListener('click', () =>
+    exportExcel(currentView().students, 'غياب الطالبات - المعروض'));
+  document.getElementById('exportAllBtn').addEventListener('click', () =>
+    exportExcel(buildStudents(allRecords).sort(SORTERS.count), 'غياب الطالبات - كل السجلات'));
 
   const resetLink = document.getElementById('resetLink');
   const confirmBox = document.getElementById('confirmBox');
