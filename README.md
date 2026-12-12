@@ -15,8 +15,6 @@
    - تسجيل الغياب: `https://secondtqschool.github.io/secondtqschool/`
    - لوحة المتابعة: `https://secondtqschool.github.io/secondtqschool/dashboard.html`
 
-###  رمز الدخول للوحة المتابعة
-`hayat2qschool`
 
 
 ## ملاحظات المهمة
